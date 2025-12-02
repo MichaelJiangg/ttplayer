@@ -16,57 +16,57 @@
 
   gtag('config', 'G-XC3WXZ10NK');
 </script>
-    
+
 <body>
-    <div class="player-container">
-        <div class="title-bar">
-            <span class="player-name">千千静听 TTPlayer</span>
-            <div class="window-controls">
-                <button class="control-btn minimize">-</button>
-                <button class="control-btn maximize">口</button>
-                <button class="control-btn close">×</button>
-            </div>
-        </div>
+    <!-- 主标题 -->
+    <div class="main-header">
+        <h1>千千静听 TTPlayer</h1>
+    </div>
 
-        <div class="main-content">
-            <div class="song-info-visualizer">
-                <div class="song-details">
-                    <span id="track-info">请选择音频文件</span>
+    <!-- 卡片容器 -->
+    <div class="cards-container" id="cards-container">
+        <!-- 卡片将由 JavaScript 动态生成 -->
+    </div>
+
+    <!-- 底部控制栏 -->
+    <div class="control-bar">
+        <div class="control-section">
+            <div class="song-info">
+                <div id="track-info">请添加音乐</div>
+                <div class="time-display">
+                    <span id="current-time">00:00</span>
+                    <span class="separator">/</span>
+                    <span id="total-time">00:00</span>
                 </div>
-                <div class="visualizer-area">
-                    </div>
-            </div>
-
-            <div class="playback-status">
-                <div id="current-time">00:00</div>
-                <div id="total-time">00:00</div>
-                <div id="audio-type">立体声</div> <div id="play-status">状态: 空闲</div>
             </div>
         </div>
 
-        <div class="progress-bar-container">
-            <input type="range" id="progress-bar" value="0" min="0" max="100">
+        <div class="control-section controls-center">
+            <button id="prev-btn" class="control-btn" title="上一曲">⏮</button>
+            <button id="play-pause-btn" class="control-btn play-btn" title="播放/暂停">▶</button>
+            <button id="stop-btn" class="control-btn" title="停止">⏹</button>
+            <button id="next-btn" class="control-btn" title="下一曲">⏭</button>
+            <button id="play-mode-btn" class="control-btn" title="播放模式">🔁</button>
         </div>
 
-        <div class="controls">
-            <button id="play-pause-btn" class="control-icon">►</button> <button id="stop-btn" class="control-icon">■</button>
-            <button id="prev-btn" class="control-icon">◄◄</button>
-            <button id="next-btn" class="control-icon">►►</button>
-            <button id="open-file-btn" class="control-icon">📂</button>
+        <div class="control-section controls-right">
+            <button id="open-file-btn" class="control-btn" title="添加本地文件">📂</button>
+            <button id="open-url-btn" class="control-btn" title="添加在线链接">🌐</button>
             <input type="file" id="audio-file-input" accept="audio/*" multiple style="display: none;">
-            <button id="open-url-btn" class="control-icon">🌐</button> <div class="volume-control">
+
+            <div class="volume-control">
                 <span class="volume-icon">🔊</span>
                 <input type="range" id="volume-slider" min="0" max="1" step="0.01" value="1">
             </div>
-            <button id="playlist-toggle-btn" class="control-icon">☰</button>
-            <button id="play-mode-btn" class="control-icon">🔁</button> </div>
+        </div>
 
-        <div class="playlist-container">  <h3>播放列表</h3>
-            <ul id="playlist">
-                </ul>
+        <!-- 进度条 -->
+        <div class="progress-bar-container">
+            <input type="range" id="progress-bar" value="0" min="0" max="100">
         </div>
     </div>
 
-    <audio id="audio-player"></audio> <script src="script.js"></script>
+    <audio id="audio-player"></audio>
+    <script src="script.js"></script>
 </body>
 </html>

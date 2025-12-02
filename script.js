@@ -16,12 +16,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const volumeSlider = document.getElementById('volume-slider');
 
     const trackInfoDisplay = document.getElementById('track-info');
-    const playStatusDisplay = document.getElementById('play-status');
 
-    const playlistToggleBtn = document.getElementById('playlist-toggle-btn');
-    const playlistContainer = document.querySelector('.playlist-container');
-    const playlistElement = document.getElementById('playlist');
     const playModeBtn = document.getElementById('play-mode-btn');
+    const cardsContainer = document.getElementById('cards-container');
 
     let playlist = [];
     let currentTrackIndex = -1;
@@ -30,6 +27,57 @@ document.addEventListener('DOMContentLoaded', () => {
     const playModeIcons = ['🔁', '🔂', '🔀'];
 
     console.log("播放器变量初始化完毕");
+
+    // LocalStorage 数据持久化功能
+    function saveToLocalStorage() {
+        try {
+            // 只保存服务器和 URL 类型的歌曲，本地 blob URL 无法持久化
+            const persistentPlaylist = playlist.filter(track => track.type !== 'local').map(track => ({
+                name: track.name,
+                src: track.src,
+                type: track.type
+            }));
+
+            const dataToSave = {
+                playlist: persistentPlaylist,
+                playMode: playMode,
+                volume: audioPlayer.volume,
+                currentTrackIndex: currentTrackIndex >= 0 && playlist[currentTrackIndex] && playlist[currentTrackIndex].type !== 'local' ? currentTrackIndex : -1
+            };
+
+            localStorage.setItem('ttplayer_data', JSON.stringify(dataToSave));
+            console.log('数据已保存到 localStorage');
+        } catch (e) {
+            console.error('保存数据到 localStorage 失败:', e);
+        }
+    }
+
+    function loadFromLocalStorage() {
+        try {
+            const savedData = localStorage.getItem('ttplayer_data');
+            if (savedData) {
+                const data = JSON.parse(savedData);
+
+                // 恢复播放模式
+                if (data.playMode !== undefined) {
+                    playMode = data.playMode;
+                    playModeBtn.textContent = playModeIcons[playMode];
+                }
+
+                // 恢复音量
+                if (data.volume !== undefined) {
+                    audioPlayer.volume = data.volume;
+                    volumeSlider.value = data.volume;
+                }
+
+                console.log('从 localStorage 加载数据成功');
+                return data;
+            }
+        } catch (e) {
+            console.error('从 localStorage 加载数据失败:', e);
+        }
+        return null;
+    }
 
     function getTrackName(source, type) {
         if (type === 'url') {
@@ -82,7 +130,8 @@ document.addEventListener('DOMContentLoaded', () => {
             });
             console.log("新歌曲已添加到播放列表:", playlist);
 
-            renderPlaylist();
+            renderCards();
+            saveToLocalStorage();
             if (wasEmpty && playlist.length > 0) {
                 currentTrackIndex = 0;
                 console.log("播放列表曾为空, 准备加载索引为 0 的音轨");
@@ -111,7 +160,8 @@ document.addEventListener('DOMContentLoaded', () => {
             const wasEmpty = playlist.length === 0;
             playlist.push(newSong);
             console.log("在线歌曲已添加到播放列表:", newSong);
-            renderPlaylist();
+            renderCards();
+            saveToLocalStorage();
 
             currentTrackIndex = playlist.length - 1;
             console.log("准备加载在线歌曲, 索引:", currentTrackIndex);
@@ -209,6 +259,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     volumeSlider.addEventListener('input', (event) => {
         audioPlayer.volume = event.target.value;
+        saveToLocalStorage();
     });
 
     progressBar.addEventListener('input', (event) => {
@@ -218,21 +269,16 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    playlistToggleBtn.addEventListener('click', () => {
-        console.log("playlistToggleBtn 点击");
-        playlistContainer.style.display = playlistContainer.style.display === 'none' ? 'block' : 'none';
-        console.log("播放列表显示状态:", playlistContainer.style.display);
-    });
 
     playModeBtn.addEventListener('click', () => {
         playMode = (playMode + 1) % playModeIcons.length;
         playModeBtn.textContent = playModeIcons[playMode];
         console.log("播放模式切换至:", playMode, playModeIcons[playMode]);
+        saveToLocalStorage();
     });
 
     audioPlayer.addEventListener('loadstart', () => {
         console.log("Audio 事件: loadstart - 浏览器开始加载媒体资源。src:", audioPlayer.currentSrc);
-        playStatusDisplay.textContent = "状态: 加载中...";
     });
 
     audioPlayer.addEventListener('loadedmetadata', () => {
@@ -240,7 +286,7 @@ document.addEventListener('DOMContentLoaded', () => {
         totalTimeDisplay.textContent = formatTime(audioPlayer.duration);
         progressBar.value = 0;
         if (currentTrackIndex !== -1 && playlist[currentTrackIndex]) {
-            trackInfoDisplay.textContent = `${currentTrackIndex + 1}. ${playlist[currentTrackIndex].name}`;
+            trackInfoDisplay.textContent = playlist[currentTrackIndex].name;
         }
     });
 
@@ -250,33 +296,26 @@ document.addEventListener('DOMContentLoaded', () => {
 
     audioPlayer.addEventListener('canplay', () => {
         console.log("Audio 事件: canplay - 浏览器可以播放媒体，但可能需要缓冲。readyState:", audioPlayer.readyState);
-        playStatusDisplay.textContent = "状态: 准备就绪";
     });
 
     audioPlayer.addEventListener('canplaythrough', () => {
         console.log("Audio 事件: canplaythrough - 浏览器估计可以不间断播放完毕。readyState:", audioPlayer.readyState);
-        playStatusDisplay.textContent = "状态: 可以流畅播放";
     });
 
     audioPlayer.addEventListener('play', () => {
         console.log("Audio 事件: play");
         isPlaying = true;
-        playPauseBtn.textContent = '❚❚';
-        playStatusDisplay.textContent = "状态: 播放";
+        playPauseBtn.textContent = '⏸';
     });
 
     audioPlayer.addEventListener('pause', () => {
         console.log(`Audio 事件: pause。是否播放完毕: ${audioPlayer.ended}`);
         isPlaying = false;
-        playPauseBtn.textContent = '►';
-        if (!audioPlayer.ended) {
-            playStatusDisplay.textContent = "状态: 暂停";
-        }
+        playPauseBtn.textContent = '▶';
     });
 
     audioPlayer.addEventListener('ended', () => {
         console.log("Audio 事件: ended - 播放完毕");
-        playStatusDisplay.textContent = "状态: 播放完毕";
         playNextTrack(false);
     });
 
@@ -304,16 +343,14 @@ document.addEventListener('DOMContentLoaded', () => {
             console.error(`详细错误信息: ${errorMessage}`);
         }
         trackInfoDisplay.textContent = errorMessage;
-        playStatusDisplay.textContent = "状态: 错误";
-        playPauseBtn.textContent = '►';
+        playPauseBtn.textContent = '▶';
         isPlaying = false;
     });
 
     audioPlayer.addEventListener('emptied', () => {
         console.log("Audio 事件: emptied - src 设置为空或网络错误导致媒体被清空。");
         if (!audioPlayer.currentSrc) {
-            trackInfoDisplay.textContent = currentTrackIndex !== -1 && playlist[currentTrackIndex] ? `${currentTrackIndex + 1}. ${playlist[currentTrackIndex].name}` : "请选择音频文件";
-            playStatusDisplay.textContent = "状态: 空闲";
+            trackInfoDisplay.textContent = currentTrackIndex !== -1 && playlist[currentTrackIndex] ? playlist[currentTrackIndex].name : "请添加音乐";
             currentTimeDisplay.textContent = "00:00";
             totalTimeDisplay.textContent = "00:00";
             progressBar.value = 0;
@@ -326,12 +363,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     audioPlayer.addEventListener('waiting', () => {
         console.log("Audio 事件: waiting - 因缓冲下一帧而暂停播放。");
-        playStatusDisplay.textContent = "状态: 缓冲中...";
     });
 
     audioPlayer.addEventListener('playing', () => {
         console.log("Audio 事件: playing - 缓冲结束后实际开始播放。");
-        playStatusDisplay.textContent = "状态: 播放";
     });
 
 
@@ -356,8 +391,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         trackInfoDisplay.textContent = userMessage;
-        playStatusDisplay.textContent = "状态: 错误";
-        playPauseBtn.textContent = '►';
+        playPauseBtn.textContent = '▶';
         isPlaying = false;
     }
 
@@ -400,7 +434,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const track = playlist[index];
             console.log("准备加载音轨详情:", track);
 
-            trackInfoDisplay.textContent = `${index + 1}. ${track.name}`;
+            trackInfoDisplay.textContent = track.name;
             currentTimeDisplay.textContent = "00:00";
             totalTimeDisplay.textContent = "00:00";
             progressBar.value = 0;
@@ -416,12 +450,11 @@ document.addEventListener('DOMContentLoaded', () => {
             console.log(`audioPlayer.src 已设置为: ${track.src}`);
             audioPlayer.load();
             console.log("已调用 audioPlayer.load()");
-            updatePlaylistUI();
+            updateCardsUI();
         } else {
             console.warn(`loadTrack 索引无效: ${index}。播放列表长度: ${playlist.length}`);
             currentTrackIndex = -1;
-            trackInfoDisplay.textContent = playlist.length > 0 ? "播放列表索引无效" : "播放列表为空";
-            playStatusDisplay.textContent = "状态: 空闲";
+            trackInfoDisplay.textContent = playlist.length > 0 ? "播放列表索引无效" : "暂无音乐";
             currentTimeDisplay.textContent = "00:00";
             totalTimeDisplay.textContent = "00:00";
             progressBar.value = 0;
@@ -435,7 +468,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 audioPlayer.load();
                 console.log("已移除 audioPlayer.src 并调用 load()");
             }
-            updatePlaylistUI();
+            updateCardsUI();
         }
     }
 
@@ -445,35 +478,106 @@ document.addEventListener('DOMContentLoaded', () => {
         return `${minutes.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
     }
 
-    function renderPlaylist() {
-        console.log("renderPlaylist 调用");
-        playlistElement.innerHTML = '';
+    // 根据歌曲类型和名称返回合适的图标
+    function getTrackIcon(track) {
+        const name = track.name.toLowerCase();
+
+        if (name.includes('白噪') || name.includes('noise') || name.includes('rain') || name.includes('雨')) {
+            return '☁️';
+        } else if (name.includes('love') || name.includes('爱') || name.includes('心')) {
+            return '🌹';
+        } else if (track.type === 'url') {
+            return '🌐';
+        } else if (track.type === 'local') {
+            return '🎵';
+        } else {
+            return '🎶';
+        }
+    }
+
+    // 提取艺术家名称或生成副标题
+    function getTrackSubtitle(track) {
+        const name = track.name;
+
+        // 尝试从 "歌名 - 艺术家" 格式中提取艺术家
+        if (name.includes(' - ')) {
+            const parts = name.split(' - ');
+            return parts[parts.length - 1];
+        }
+
+        // 根据类型返回默认副标题
+        if (track.type === 'url') {
+            return 'ONLINE TRACK';
+        } else if (track.type === 'local') {
+            return 'LOCAL FILE';
+        } else if (track.type === 'server') {
+            return 'SERVER TRACK';
+        }
+
+        return 'MUSIC';
+    }
+
+    // 渲染音乐卡片
+    function renderCards() {
+        console.log("renderCards 调用");
+        cardsContainer.innerHTML = '';
+
+        if (playlist.length === 0) {
+            cardsContainer.innerHTML = '<div class="music-card" style="cursor: default;"><div class="card-icon">🎵</div><div class="card-title">暂无音乐</div><div class="card-subtitle">点击下方按钮添加</div></div>';
+            return;
+        }
+
         playlist.forEach((song, index) => {
-            const li = document.createElement('li');
-            li.textContent = `${index + 1}. ${song.name}`;
-            li.dataset.index = index;
+            const card = document.createElement('div');
+            card.className = 'music-card';
+            card.dataset.index = index;
+
             if (index === currentTrackIndex) {
-                li.classList.add('playing');
+                card.classList.add('playing');
             }
-            li.addEventListener('click', () => {
-                console.log(`播放列表项点击，索引: ${index}`);
+
+            const icon = document.createElement('div');
+            icon.className = 'card-icon';
+            icon.textContent = getTrackIcon(song);
+
+            const title = document.createElement('div');
+            title.className = 'card-title';
+            // 移除艺术家部分只显示歌名
+            let displayName = song.name;
+            if (displayName.includes(' - ')) {
+                displayName = displayName.split(' - ')[0];
+            }
+            title.textContent = displayName;
+
+            const subtitle = document.createElement('div');
+            subtitle.className = 'card-subtitle';
+            subtitle.textContent = getTrackSubtitle(song);
+
+            card.appendChild(icon);
+            card.appendChild(title);
+            card.appendChild(subtitle);
+
+            card.addEventListener('click', () => {
+                console.log(`卡片点击，索引: ${index}`);
                 const prevPlayingState = isPlaying;
                 loadTrack(index);
-                if (prevPlayingState) {
+                if (prevPlayingState || !isPlaying) {
                     audioPlayer.play().catch(handlePlayError);
                 }
             });
-            playlistElement.appendChild(li);
+
+            cardsContainer.appendChild(card);
         });
     }
 
-    function updatePlaylistUI() {
-        const items = playlistElement.querySelectorAll('li');
-        items.forEach(item => {
-            if (parseInt(item.dataset.index) === currentTrackIndex && currentTrackIndex !== -1) {
-                item.classList.add('playing');
+    function updateCardsUI() {
+        const cards = cardsContainer.querySelectorAll('.music-card');
+        cards.forEach(card => {
+            const index = parseInt(card.dataset.index);
+            if (index === currentTrackIndex && currentTrackIndex !== -1) {
+                card.classList.add('playing');
             } else {
-                item.classList.remove('playing');
+                card.classList.remove('playing');
             }
         });
     }
@@ -517,10 +621,26 @@ document.addEventListener('DOMContentLoaded', () => {
 
     async function initializePlayer() {
         console.log("播放器初始化...");
+
+        // 先加载本地保存的数据
+        const savedData = loadFromLocalStorage();
+
         volumeSlider.value = audioPlayer.volume;
         playModeBtn.textContent = playModeIcons[playMode];
 
         const serverListLoadedSuccessfully = await fetchServerPlaylist();
+
+        // 合并本地保存的在线歌曲到播放列表
+        if (savedData && savedData.playlist && savedData.playlist.length > 0) {
+            savedData.playlist.forEach(savedTrack => {
+                // 避免重复添加服务器列表中已有的歌曲
+                const exists = playlist.some(track => track.src === savedTrack.src);
+                if (!exists) {
+                    playlist.push(savedTrack);
+                }
+            });
+            console.log('已合并 localStorage 中的歌曲');
+        }
 
         if (serverListLoadedSuccessfully && playlist.length > 0) {
             currentTrackIndex = 0;
@@ -537,8 +657,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 trackInfoDisplay.textContent = "播放列表为空。请检查 music-list.json。";
              }
         }
-        
-        renderPlaylist(); // 确保在所有初始化逻辑后渲染播放列表
+
+        renderCards(); // 确保在所有初始化逻辑后渲染卡片
 
         if (playlist.length === 0 && !serverListLoadedSuccessfully) {
             trackInfoDisplay.textContent = "无法加载音乐列表。请检查 music-list.json 文件。";
